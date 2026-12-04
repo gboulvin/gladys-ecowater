@@ -4,176 +4,419 @@
   "name": "EcoWater",
   "description": {
     "en": "Connected EcoWater water softeners: salt level, water usage, regeneration",
-    "fr": "Intégration EcoWater pour Gladys Assistant.",
-    "de": "EcoWater-Integration für Gladys Assistant.",
-    "es": "Integración de EcoWater para Gladys Assistant."
+    "fr": "Adoucisseurs EcoWater : niveau de sel, consommation d’eau et régénération",
+    "de": "EcoWater-Enthärter: Salzstand, Wasserverbrauch und Regeneration im Blick",
+    "es": "Descalcificadores EcoWater: nivel de sal, consumo de agua y regeneración"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-ecowater:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ecowater/main/cover.png",
   "categories": ["appliances"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sign in with the account of the EcoWater mobile app. The softener reports to the EcoWater cloud: there is no local connection, so Gladys needs internet access.",
+        "fr": "Connectez-vous avec le compte de l'application mobile EcoWater. L'adoucisseur communique avec le cloud EcoWater : il n'existe pas de connexion locale, Gladys a donc besoin d'Internet.",
+        "de": "Melden Sie sich mit dem Konto der EcoWater-App an. Der Enthärter meldet sich bei der EcoWater-Cloud: Es gibt keine lokale Verbindung, Gladys braucht also Internet.",
+        "es": "Inicie sesión con la cuenta de la aplicación móvil de EcoWater. El descalcificador se comunica con la nube de EcoWater: no hay conexión local, por lo que Gladys necesita Internet."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/barleybobs/homeassistant-ecowater-softener",
+          "label": {
+            "en": "Home Assistant integration it is based on",
+            "fr": "Intégration Home Assistant dont elle s'inspire",
+            "de": "Home-Assistant-Integration als Vorlage",
+            "es": "Integración de Home Assistant en la que se basa"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "key": "email",
+      "type": "string",
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "label": {
+        "en": "EcoWater account email",
+        "fr": "E-mail du compte EcoWater",
+        "de": "E-Mail des EcoWater-Kontos",
+        "es": "Correo de la cuenta EcoWater"
+      },
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.fr",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.es"
+      }
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
+      "key": "password",
+      "type": "secret",
       "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "label": {
+        "en": "EcoWater account password",
+        "fr": "Mot de passe du compte EcoWater",
+        "de": "Passwort des EcoWater-Kontos",
+        "es": "Contraseña de la cuenta EcoWater"
+      }
     },
     {
-      "key": "unit",
+      "key": "region",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
+      "default": "eu",
+      "label": {
+        "en": "Account region",
+        "fr": "Région du compte",
+        "de": "Region des Kontos",
+        "es": "Región de la cuenta"
+      },
+      "description": {
+        "en": "The EcoWater cloud your account was created on.",
+        "fr": "Le cloud EcoWater sur lequel votre compte a été créé.",
+        "de": "Die EcoWater-Cloud, auf der Ihr Konto angelegt wurde.",
+        "es": "La nube de EcoWater en la que se creó su cuenta."
+      },
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "eu",
+          "label": {
+            "en": "Europe",
+            "fr": "Europe",
+            "de": "Europa",
+            "es": "Europa"
+          }
+        },
+        {
+          "value": "us",
+          "label": {
+            "en": "United States / Canada",
+            "fr": "États-Unis / Canada",
+            "de": "USA / Kanada",
+            "es": "Estados Unidos / Canadá"
+          }
+        }
       ]
+    },
+    {
+      "key": "salt_alert_percent",
+      "type": "number",
+      "required": false,
+      "default": 20,
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Low salt alert (%)",
+        "fr": "Alerte sel bas (%)",
+        "de": "Warnung Salz niedrig (%)",
+        "es": "Alerta de sal baja (%)"
+      },
+      "description": {
+        "en": "The \"Salt level is low\" scene trigger fires when the salt level drops to this percentage.",
+        "fr": "Le déclencheur « Niveau de sel bas » part quand le niveau de sel descend à ce pourcentage.",
+        "de": "Der Auslöser „Salzstand niedrig“ wird ausgelöst, wenn der Salzstand auf diesen Prozentwert fällt.",
+        "es": "El disparador «Nivel de sal bajo» se activa cuando el nivel de sal baja a este porcentaje."
+      }
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
-      },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 600,
+      "min": 300,
+      "max": 3600,
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
+      "description": {
+        "en": "How often the softeners are read, in seconds (five minutes minimum).",
+        "fr": "Fréquence de lecture des adoucisseurs, en secondes (cinq minutes minimum).",
+        "de": "Wie oft die Enthärter ausgelesen werden, in Sekunden (mindestens fünf Minuten).",
+        "es": "Frecuencia de lectura de los descalcificadores, en segundos (cinco minutos como mínimo)."
+      }
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the EcoWater connection",
+        "fr": "Tester la connexion EcoWater",
+        "de": "EcoWater-Verbindung testen",
+        "es": "Probar la conexión con EcoWater"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "salt_low",
+      "label": {
+        "en": "Salt level is low",
+        "fr": "Niveau de sel bas",
+        "de": "Salzstand niedrig",
+        "es": "Nivel de sal bajo"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The salt level of a softener dropped to the alert percentage or below.",
+        "fr": "Le niveau de sel d'un adoucisseur est descendu au pourcentage d'alerte ou en dessous.",
+        "de": "Der Salzstand eines Enthärters ist auf den Warnwert oder darunter gefallen.",
+        "es": "El nivel de sal de un descalcificador ha bajado al porcentaje de alerta o menos."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Softener",
+            "fr": "Adoucisseur",
+            "de": "Enthärter",
+            "es": "Descalcificador"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "key": "salt_level",
+          "type": "number",
+          "label": {
+            "en": "Salt level (%)",
+            "fr": "Niveau de sel (%)",
+            "de": "Salzstand (%)",
+            "es": "Nivel de sal (%)"
+          }
+        },
+        {
+          "key": "days_left",
+          "type": "number",
+          "label": {
+            "en": "Days of salt left",
+            "fr": "Jours de sel restants",
+            "de": "Verbleibende Salztage",
+            "es": "Días de sal restantes"
+          }
+        },
+        {
+          "key": "threshold",
+          "type": "number",
+          "label": {
+            "en": "Alert threshold (%)",
+            "fr": "Seuil d'alerte (%)",
+            "de": "Warnschwelle (%)",
+            "es": "Umbral de alerta (%)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "regeneration_started",
+      "label": {
+        "en": "Regeneration started",
+        "fr": "Régénération démarrée",
+        "de": "Regeneration gestartet",
+        "es": "Regeneración iniciada"
+      },
+      "description": {
+        "en": "A softener started a regeneration cycle.",
+        "fr": "Un adoucisseur a démarré un cycle de régénération.",
+        "de": "Ein Enthärter hat einen Regenerationszyklus gestartet.",
+        "es": "Un descalcificador ha iniciado un ciclo de regeneración."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Softener",
+            "fr": "Adoucisseur",
+            "de": "Enthärter",
+            "es": "Descalcificador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "salt_level",
+          "type": "number",
+          "label": {
+            "en": "Salt level (%)",
+            "fr": "Niveau de sel (%)",
+            "de": "Salzstand (%)",
+            "es": "Nivel de sal (%)"
+          }
+        },
+        {
+          "key": "days_left",
+          "type": "number",
+          "label": {
+            "en": "Days of salt left",
+            "fr": "Jours de sel restants",
+            "de": "Verbleibende Salztage",
+            "es": "Días de sal restantes"
+          }
+        }
+      ]
+    },
+    {
+      "key": "regeneration_finished",
+      "label": {
+        "en": "Regeneration finished",
+        "fr": "Régénération terminée",
+        "de": "Regeneration beendet",
+        "es": "Regeneración terminada"
+      },
+      "description": {
+        "en": "A softener finished its regeneration cycle.",
+        "fr": "Un adoucisseur a terminé son cycle de régénération.",
+        "de": "Ein Enthärter hat seinen Regenerationszyklus beendet.",
+        "es": "Un descalcificador ha terminado su ciclo de regeneración."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Softener",
+            "fr": "Adoucisseur",
+            "de": "Enthärter",
+            "es": "Descalcificador"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "salt_level",
+          "type": "number",
+          "label": {
+            "en": "Salt level (%)",
+            "fr": "Niveau de sel (%)",
+            "de": "Salzstand (%)",
+            "es": "Nivel de sal (%)"
+          }
+        },
+        {
+          "key": "days_left",
+          "type": "number",
+          "label": {
+            "en": "Days of salt left",
+            "fr": "Jours de sel restants",
+            "de": "Verbleibende Salztage",
+            "es": "Días de sal restantes"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_data",
+      "label": {
+        "en": "Refresh softener data",
+        "fr": "Actualiser les données de l'adoucisseur",
+        "de": "Enthärterdaten aktualisieren",
+        "es": "Actualizar datos del descalcificador"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Ask the softener to report fresh data (takes about 30 seconds).",
+        "fr": "Demande à l'adoucisseur de remonter des données fraîches (environ 30 secondes).",
+        "de": "Fordert den Enthärter auf, frische Daten zu melden (ca. 30 Sekunden).",
+        "es": "Pide al descalcificador que informe datos recientes (unos 30 segundos)."
+      },
+      "timeout_seconds": 90,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Softener",
+            "fr": "Adoucisseur",
+            "de": "Enthärter",
+            "es": "Descalcificador"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "salt_level",
+          "type": "number",
+          "label": {
+            "en": "Salt level (%)",
+            "fr": "Niveau de sel (%)",
+            "de": "Salzstand (%)",
+            "es": "Nivel de sal (%)"
+          }
+        },
+        {
+          "key": "water_used_today",
+          "type": "number",
+          "label": {
+            "en": "Water used today (L)",
+            "fr": "Eau utilisée aujourd'hui (L)",
+            "de": "Wasserverbrauch heute (L)",
+            "es": "Agua usada hoy (L)"
+          }
+        },
+        {
+          "key": "regeneration_in_progress",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Regeneration in progress",
+            "fr": "Régénération en cours",
+            "de": "Regeneration läuft",
+            "es": "Regeneración en curso"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "softener_status",
+      "label": {
+        "en": "Water softener",
+        "fr": "Adoucisseur",
+        "de": "Wasserenthärter",
+        "es": "Descalcificador"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Salt level, water used today, regeneration and days of salt left.",
+        "fr": "Niveau de sel, eau utilisée aujourd'hui, régénération et jours de sel restants.",
+        "de": "Salzstand, heutiger Wasserverbrauch, Regeneration und verbleibende Salztage.",
+        "es": "Nivel de sal, agua usada hoy, regeneración y días de sal restantes."
+      },
+      "icon": "droplet",
+      "action_timeout_seconds": 90,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Softener",
+            "fr": "Adoucisseur",
+            "de": "Enthärter",
+            "es": "Descalcificador"
+          }
+        }
+      ]
     }
   ]
 }

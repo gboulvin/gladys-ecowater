@@ -12,6 +12,18 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the EcoWater integration, created from the Gladys JavaScript template.
+- EcoWater water softeners through the EcoWater (Ayla) cloud: salt level, days until out of salt, salt type, treated water available, water used today, daily average, water flow, days since the last regeneration, regeneration status and regeneration enabled.
+- Scene triggers `salt_low`, `regeneration_started` and `regeneration_finished`.
+- Scene action `refresh_data` and dashboard widget `softener_status`.
+- Configuration: account email and password, region (Europe or United States / Canada), low salt alert and refresh interval, with a "Test the EcoWater connection" button.
+- Manifest texts and documentation in English, French, German and Spanish, and a cover image.
+
+### Changed
+
+- Upgraded to the latest `@gladysassistant/integration-sdk` (0.16.1, already the version of the template).
+
+### Removed
+
+- The template demo devices (weather station, plug, light, switch, camera, motion sensor), the Open-Meteo example and their manifest entries, tests and documentation.
 
 [Unreleased]: https://github.com/gboulvin/gladys-ecowater/commits/main

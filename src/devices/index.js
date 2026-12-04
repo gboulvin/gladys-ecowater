@@ -1,153 +1,124 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Softener service: the link between the EcoWater cloud and Gladys.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+//   - discover(): list the softeners of the account, as discovery payloads;
+//   - poll(serial): read a softener, publish its states, fire its scene events;
+//   - the last readings are kept in memory for the widget and the scene action.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { createLogger, DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
+import { EcoWaterClient } from '../ecowater.js';
+import { buildDevice, buildStates, detectEvents, softenerIds } from './softener.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+export { SCENE_TRIGGER_KEYS } from './softener.js';
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
-
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
-
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
+const logger = createLogger({ name: 'softener' });
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
+// half-minute runs now, so a 600 s interval does not slip to 660 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+export class SoftenerService {
+  /**
+   * @param gladys the SDK instance
+   * @param {{ clientFactory?: (config: object) => EcoWaterClient }} [options]
+   */
+  constructor(gladys, { clientFactory = (config) => new EcoWaterClient(config) } = {}) {
+    this.gladys = gladys;
+    this.clientFactory = clientFactory;
+    this.config = null;
+    this.client = null;
+    // serial -> { name }
+    this.softeners = new Map();
+    // serial -> last readings
+    this.readings = new Map();
+    this.lastPolls = new Map();
+  }
+
+  /** Apply a (new) normalized config: the next request signs in again. */
+  configure(config) {
+    this.config = config;
+    this.client = this.clientFactory(config);
+  }
+
+  get configured() {
+    return Boolean(this.config?.email && this.config?.password);
+  }
+
+  /** Find the softeners of the account and the discovery payloads. */
+  async discover() {
+    if (!this.configured) {
+      return [];
+    }
+    const found = await this.client.listSofteners();
+    this.softeners = new Map(found.map((softener) => [softener.serial, softener]));
+    return found.map((softener) => buildDevice(this.gladys, softener));
+  }
+
+  /** The serial of the softener behind a Gladys device external_id. */
+  serialOf(externalId) {
+    for (const serial of this.softeners.keys()) {
+      if (softenerIds(this.gladys, serial).device === externalId) {
+        return serial;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Read a softener and publish what it reports. `emitEvents: false` for a read
+   * a scene action asked for: an action never fires a scene event itself.
+   */
+  async poll(serial, { emitEvents = true, force = false } = {}) {
+    const readings = await this.client.readSoftener(serial, { force });
+    const previous = this.readings.get(serial);
+    this.readings.set(serial, readings);
+    this.lastPolls.set(serial, Date.now());
+    await this.gladys.publishStates(buildStates(this.gladys, serial, readings));
+    if (emitEvents) {
+      for (const { key, data } of detectEvents(
+        this.gladys,
+        serial,
+        previous,
+        readings,
+        this.config,
+      )) {
+        logger.info(`Scene event ${key}`);
+        await this.gladys.publishSceneEvent(key, data);
+      }
+    }
+    return readings;
+  }
+
+  /**
+   * `onPoll` dispatcher: reads the softener at the refresh interval of the
+   * config. Resolves `true` when it was read, `false` when skipped. A failed
+   * read is retried at the next poll.
+   */
+  async onPoll(device) {
+    const serial = this.serialOf(device.external_id);
+    if (!serial || !this.configured) {
       return false;
     }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
+    const lastRead = this.lastPolls.get(serial);
     if (
       lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
+      Date.now() - lastRead < this.config.poll_frequency * 1000 - POLL_TOLERANCE_MS
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
+    await this.poll(serial);
     return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
 
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
+  /** Read every known softener once (after a connection or a config change). */
+  async pollAll() {
+    for (const serial of this.softeners.keys()) {
+      try {
+        await this.poll(serial);
+      } catch (err) {
+        logger.error(`Initial read of ${serial} failed`, err);
+      }
+    }
   }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
-  };
 }
