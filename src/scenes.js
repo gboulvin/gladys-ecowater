@@ -1,41 +1,35 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene actions (manifest `scene_actions`), keyed by the action `key`.
+// index.js registers each one with `gladys.onSceneAction(key, ...)`.
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
+// Scene TRIGGERS are the other direction ("this happened"): they are fired
+// while reading the softeners, see detectEvents in src/devices/softener.js.
 //
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// Rules: `fields` arrive resolved by the core; resolve the declared `outputs`
+// (scalars only); throwing fails THIS action only; never fire a scene event as
+// a consequence of an action, or a scene bound to it would loop.
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { REGEN_STATUS } from './ecowater.js';
 
 const logger = createLogger({ name: 'scenes' });
 
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  // Ask the softener to report fresh data, then publish it. The ack is awaited
+  // under the action's `timeout_seconds` (60 s in the manifest: the softener
+  // takes about 30 s to answer).
+  async refresh_data(service, { fields }) {
+    logger.info(`Scene action refresh_data <- ${fields.device}`);
+    const serial = service.serialOf(fields.device);
+    if (!serial) {
+      throw new Error('Unknown softener');
+    }
+    const readings = await service.poll(serial, { emitEvents: false, force: true });
+    return {
+      salt_level: readings.saltLevelPercent ?? 0,
+      water_used_today: readings.waterUsedTodayLiters ?? 0,
+      regeneration_in_progress: readings.regenerationStatus === REGEN_STATUS.RECHARGING,
+    };
   },
 };
