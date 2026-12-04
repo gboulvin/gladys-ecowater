@@ -1,16 +1,18 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "EcoWater",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Connected EcoWater water softeners: salt level, water usage, regeneration",
+    "fr": "Intégration EcoWater pour Gladys Assistant.",
+    "de": "EcoWater-Integration für Gladys Assistant.",
+    "es": "Integración de EcoWater para Gladys Assistant."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/gboulvin/gladys-ecowater:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
+  "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-ecowater/main/cover.png",
+  "categories": ["appliances"],
   "transports": ["local", "cloud"],
   "config_schema": [
     {
