@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Added
 
 - EcoWater water softeners through the EcoWater (Ayla) cloud: salt level, days until out of salt, salt type, treated water available, water used today, daily average, water flow, days since the last regeneration, regeneration status and regeneration enabled.
@@ -26,4 +28,5 @@ the notes of the version's GitHub Release.
 
 - The template demo devices (weather station, plug, light, switch, camera, motion sensor), the Open-Meteo example and their manifest entries, tests and documentation.
 
-[Unreleased]: https://github.com/gboulvin/gladys-ecowater/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-ecowater/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-ecowater/releases/tag/v1.1.0
