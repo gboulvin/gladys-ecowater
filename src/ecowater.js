@@ -28,6 +28,10 @@ export const REGIONS = {
 
 // Property the app writes to make the softener report fresh data.
 const REFRESH_PROPERTY = 'get_frequent_data';
+
+// Deadline of every request: `fetch` alone waits up to 5 minutes for a silent
+// server.
+export const REQUEST_TIMEOUT_MS = 15_000;
 // Data older than this is stale: the softener is asked to report again.
 export const STALE_AFTER_MS = 5 * 60 * 1000;
 // Time the softener needs to answer a refresh request.
@@ -148,6 +152,7 @@ export class EcoWaterClient {
     const response = await this.fetch(`${this.endpoints.user}/users/sign_in.json`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
         user: {
           email: this.email,
@@ -179,6 +184,7 @@ export class EcoWaterClient {
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (response.status === 401 && attempt === 0) {
         this.token = null;

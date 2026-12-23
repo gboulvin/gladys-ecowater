@@ -156,3 +156,13 @@ test('toAylaList round-trips through readProperties', async () => {
   assert.equal(props.salt_level_tenths.value, 5);
   assert.equal(toAylaList({ a: 1 })[0].property.name, 'a');
 });
+
+test('every request carries a deadline, so a silent cloud cannot block the integration', async () => {
+  const fetchDouble = fakeFetch();
+  const { client } = clientWith(fetchDouble);
+  await client.readSoftener('AC000W000000001', { force: true });
+  assert.ok(fetchDouble.calls.length >= 3);
+  for (const call of fetchDouble.calls) {
+    assert.ok(call.signal instanceof AbortSignal, `${call.method} ${call.url} has no signal`);
+  }
+});
