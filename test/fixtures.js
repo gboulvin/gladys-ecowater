@@ -24,7 +24,13 @@ export const toAylaList = (props, updatedAt = '2026-01-01T00:00:00Z') =>
 export function fakeFetch({ props = RAW_PROPERTIES, updatedAt, status = {}, devices } = {}) {
   const calls = [];
   const impl = async (url, init = {}) => {
-    calls.push({ url, method: init.method ?? 'GET', headers: init.headers, body: init.body });
+    calls.push({
+      url,
+      method: init.method ?? 'GET',
+      headers: init.headers,
+      body: init.body,
+      signal: init.signal,
+    });
     const json = (body, code = 200) => ({ ok: code < 400, status: code, json: async () => body });
     if (url.endsWith('/users/sign_in.json')) {
       return status.signIn ? json({}, status.signIn) : json({ access_token: 'tok' });
